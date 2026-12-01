@@ -24,16 +24,16 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:site" content="@36musyokuodi">
 <!-- ローカルのJS/CSSは ?v=版数 付きで読み込む（sw.js の CACHE 版数と同じ値）。HTMLと古いCSS/JSが混ざって表示崩れするのを防ぐ -->
-<script>if(!window.LAB_PUBLIC_MODE)document.write('\x3cscript src="vendor/supabase.min.js?v=121">\x3c/script>');</script>
-<script id="chartScript" src="vendor/chart.umd.min.js?v=121" defer onload="this.dataset.state='ok'" onerror="this.dataset.state='error'"></script>
-<script id="labDescriptionsScript" src="lab_descriptions.js?v=121" defer></script>
-<script id="labDataScript" src="lab_data.js?v=121" defer onload="this.dataset.state='ok'" onerror="this.dataset.state='error'"></script>
-<script src="js/constants.js?v=121"></script>
-<script src="js/utils.js?v=121"></script>
-<script src="js/lab-core.js?v=121"></script>
-<script src="js/medal-preset-store.js?v=121"></script>
-<script src="js/usage-analytics.js?v=121"></script>
-<link rel="stylesheet" href="styles.css?v=121" />
+<script>if(!window.LAB_PUBLIC_MODE)document.write('\x3cscript src="vendor/supabase.min.js?v=122">\x3c/script>');</script>
+<script id="chartScript" src="vendor/chart.umd.min.js?v=122" defer onload="this.dataset.state='ok'" onerror="this.dataset.state='error'"></script>
+<script id="labDescriptionsScript" src="lab_descriptions.js?v=122" defer></script>
+<script id="labDataScript" src="lab_data.js?v=122" defer onload="this.dataset.state='ok'" onerror="this.dataset.state='error'"></script>
+<script src="js/constants.js?v=122"></script>
+<script src="js/utils.js?v=122"></script>
+<script src="js/lab-core.js?v=122"></script>
+<script src="js/medal-preset-store.js?v=122"></script>
+<script src="js/usage-analytics.js?v=122"></script>
+<link rel="stylesheet" href="styles.css?v=122" />
 <link rel="manifest" href="manifest.json" />
 
 </head>
@@ -1677,6 +1677,7 @@ function openUsageSettings(){
   document.getElementById('usageSettingsModal').classList.add('open');
 }
 const LAST_SERIES_KEY='lastSeriesId';
+const STARTING_MASTER_RATE=0;
 // 対戦記録のメダルセット：DBの battles に medal_set 列があるか（null=未確認）。ゲストは常に記録できる
 let medalSetColumnReady=null;
 let medalSetColumnCheck=null;
@@ -5340,15 +5341,14 @@ function renderToday(){
   if(todaysRated.length){
     const latest=rankRate(todaysRated[todaysRated.length-1].rank);
     // 「その日のスタートのレート」＝今日より前で最後にレートを記録した試合の値（前日からの持ち越し）。
-    // 持ち越しが無い場合（新シリーズ初日など）は今日の最初のレート記録を基準にフォールバック。
-    let base=null;
+    // 持ち越しが無ければ、最初の試合後レートもマスターの開始値からの増減に含める。
+    let base=STARTING_MASTER_RATE;
     for(let i=allChrono.length-1;i>=0;i--){
       const b=allChrono[i];
-      if(dayKey(b.created_at)===todayKey) continue;
+      if(dayKey(b.created_at)>=todayKey) continue;
       const r=rankRate(b.rank);
       if(r!=null){ base=r; break; }
     }
-    if(base==null) base=rankRate(todaysRated[0].rank);
     const diff=latest-base;
     const dcol=diff>0?'var(--win)':diff<0?'var(--loss)':'var(--text2)';
     rateHTML=`　<span class="ts-rate" style="color:${dcol};">レート ${diff>0?'+':''}${diff}</span>`;
@@ -5781,7 +5781,7 @@ function onRankRateInput(){
   const hintEl=document.getElementById('rankRateHint');
   if(!rateEl||!hintEl) return;
   const v=rateEl.value;
-  if(v===''){ hintEl.textContent='試合後の現在のレートを入力してください（0スタート）'; return; }
+  if(v===''){ hintEl.textContent=`試合後の現在のレートを入力してください（${STARTING_MASTER_RATE}スタート）`; return; }
   const n=parseInt(v)||0;
   hintEl.textContent = n>=1000
     ? `レジェンド（${n.toLocaleString()}）として記録 ※1000以上でレジェンド`
@@ -5800,7 +5800,7 @@ function stepRate(id,delta){
 // ＝エキスパートからマスターへ昇格した直後の初戦は 0 スタートになる（前シリーズの値は引き継がない）。
 function getLastRate(){
   for(const b of battles){ const r=rankRate(b.rank); if(r!=null) return r; }
-  return 0;
+  return STARTING_MASTER_RATE;
 }
 // 記録フォームから rank 値（内包文字列）を生成
 function getRankValue(){
@@ -7856,16 +7856,16 @@ function closeMedalHelp(){ _closeHelpOverlay('medalHelpOverlay'); }
 function showDmgHelp(){ _openHelpOverlay('dmgHelpOverlay'); }
 function closeDmgHelp(){ _closeHelpOverlay('dmgHelpOverlay'); }
 </script>
-<script src="ratio-labels.js?v=121"></script>
-<script src="ratio.js?v=121"></script>
-<script src="js/lab-review.js?v=121"></script>
-<script src="js/calc-conditions-core.js?v=121"></script>
-<script src="js/calc-conditions.js?v=121"></script>
-<script src="js/patch-analysis-core.js?v=121"></script>
-<script src="js/patch-analysis.js?v=121"></script>
-<script src="js/attack-speed-data.js?v=121"></script>
-<script src="js/attack-speed-core.js?v=121"></script>
-<script src="js/attack-speed.js?v=121"></script>
-<script src="js/lab-public.js?v=121"></script>
+<script src="ratio-labels.js?v=122"></script>
+<script src="ratio.js?v=122"></script>
+<script src="js/lab-review.js?v=122"></script>
+<script src="js/calc-conditions-core.js?v=122"></script>
+<script src="js/calc-conditions.js?v=122"></script>
+<script src="js/patch-analysis-core.js?v=122"></script>
+<script src="js/patch-analysis.js?v=122"></script>
+<script src="js/attack-speed-data.js?v=122"></script>
+<script src="js/attack-speed-core.js?v=122"></script>
+<script src="js/attack-speed.js?v=122"></script>
+<script src="js/lab-public.js?v=122"></script>
 </body>
 </html>
