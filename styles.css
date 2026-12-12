@@ -15,6 +15,12 @@
   .lr-build-heading,.lr-source-top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;}
   .lr-sample{padding:4px 9px;background:var(--bg3);border-radius:20px;color:var(--text2);font-size:var(--fs-xs);}
   .lr-build-stats{display:flex;gap:12px;align-items:baseline;margin:14px 0 10px;}.lr-build-stats strong{font-size:var(--fs-2xl);color:var(--accent);}.lr-build-stats small{font-size:var(--fs-md);}.lr-build-stats span{color:var(--text2);font-size:var(--fs-xs);}
+  .lr-build-averages{border-top:1px solid var(--border);margin-top:12px;padding-top:12px;}
+  .lr-build-averages h4{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline;margin-bottom:8px;font-size:var(--fs-sm);}
+  .lr-build-averages h4 span,.lr-build-averages p,.lr-build-averages dt{font-size:var(--fs-xs);color:var(--text2);font-weight:400;}
+  .lr-build-averages dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}
+  .lr-build-averages dl div{background:var(--bg3);border-radius:var(--radius-sm);padding:7px 8px;text-align:center;}
+  .lr-build-averages dd{margin-top:3px;font-size:var(--fs-md);font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
   .lr-build-skills{font-size:var(--fs-sm);line-height:1.8;overflow-wrap:anywhere;}.lr-item-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;}.lr-item-chips>span{display:flex;align-items:center;gap:4px;padding:4px 7px;background:var(--bg3);border-radius:var(--radius-sm);font-size:var(--fs-xs);}
   .lr-tool-grid{display:grid;gap:10px;}.lr-tool{font:inherit;text-align:left;padding:16px;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:var(--radius);cursor:pointer;}.lr-tool strong{display:flex;justify-content:space-between;font-size:var(--fs-md);}.lr-tool>span{display:block;margin-top:6px;color:var(--text2);font-size:var(--fs-xs);line-height:1.6;}
   .lr-source{border-color:var(--accent)!important;}.lr-source>p{font-size:var(--fs-sm);line-height:1.8;margin:10px 0;}.lr-import-meta{display:flex;flex-wrap:wrap;gap:6px;}.lr-import-meta span{font-size:var(--fs-xs);padding:4px 8px;background:var(--bg3);border-radius:var(--radius-sm);}
