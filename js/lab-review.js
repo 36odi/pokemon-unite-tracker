@@ -36,11 +36,22 @@ const LabReview=(()=>{
       const items=(record.items||'').split(',').filter(Boolean).sort((a,b)=>a.localeCompare(b,'ja'));
       const key=JSON.stringify([record.pokemon,record.skill1||null,record.skill2||null,items,record.battle_item||null,medalSetKey(record.medal_set)||null]);
       let g=map.get(key);
-      if(!g){g={record:clone(record),count:0,wins:0};map.set(key,g);}
+      if(!g){g={record:clone(record),count:0,wins:0,battles:[]};map.set(key,g);}
+      g.battles.push(record);
       g.count++;if(record.result==='win')g.wins++;
       if(new Date(record.created_at)>new Date(g.record.created_at))g.record=clone(record);
     }
     return [...map.values()].sort((a,b)=>b.count-a.count||new Date(b.record.created_at)-new Date(a.record.created_at));
+  }
+  function buildAveragesHTML(battles){
+    const stats=aggBattleStats(battles);
+    const values=stats.n
+      ? `<dl>${stats.rows.map(({label,type,all})=>`<div><dt>${label}</dt><dd>${formatBattleStatAverage(all,type)}</dd></div>`).join('')}</dl>`
+      : `<p>${stats.excludedN?'平均対象の記録がありません':'スタッツの記録がありません'}</p>`;
+    return `<div class="lr-build-averages">
+      <h4>平均スタッツ <span>対象 ${stats.n}試合</span></h4>
+      ${values}
+    </div>`;
   }
   function renderHub(pokemon,records){
     if(!el('pokeHubHeader'))return;
@@ -51,7 +62,7 @@ const LabReview=(()=>{
       <div class="lr-tabs" aria-label="ポケモン別の表示">${[['overview','成績'],['builds','使用構成'],['data','データ・計算'],['patch','調整前後']].map(([key,label])=>button(label,`LabReview.setHubTab('${key}')`,`data-hub-tab="${key}"`)).join('')}</div>`;
     const buildBox=el('pokeHubBuilds');
     buildBox.innerHTML=`<p class="lr-caption">わざ・もちもの・バトルアイテム・メダルの中身が同じ記録を集計しています。回数順で表示し、未記録の項目は区別します。</p>`+
-      (groups.length?groups.map((g,i)=>{
+      (groups.length?`<p class="lr-caption">平均は項目ごとに数値を記録した試合で計算し、平均対象外に設定した試合を除きます。</p>`+groups.map((g,i)=>{
         const r=g.record,ms=parseMedalSet(r.medal_set),items=(r.items||'').split(',').filter(Boolean);
         return `<article class="lr-build"><div class="lr-build-heading"><strong>構成 ${i+1}</strong><span class="lr-sample">${g.count}試合</span></div>
           <div class="lr-build-stats"><b>${g.wins}勝 ${g.count-g.wins}敗</b><strong>${(100*g.wins/g.count).toFixed(1)}<small>％</small></strong><span>勝率${g.count<10?'（少数の記録）':''}</span></div>
@@ -59,6 +70,7 @@ const LabReview=(()=>{
           <div class="lr-item-chips">${items.map(n=>`<span><img src="${esc(getItemImgSrc(n))}" alt="" width="24" height="24">${esc(n)}</span>`).join('')||'<span>もちもの：未記録</span>'}</div>
           <p class="lr-caption">バトルアイテム：${esc(r.battle_item||'未記録')}<br>メダル：${esc(ms?.label||'未記録')}</p>
           ${ms?`<details class="lr-caption"><summary>記録したメダルの中身</summary><p>${esc(medalSetDetail(ms))}</p></details>`:''}
+          ${buildAveragesHTML(g.battles)}
           <div class="lr-actions">${button('この構成で計算',`LabReview.openGroup(${i})`,'',true)}</div></article>`;
       }).join(''):'<div class="empty">この条件の構成の記録がありません。データ・計算は利用できます。</div>');
     el('pokeHubData').innerHTML=`<p class="lr-caption">選択中の${esc(pokemon)}を引き継いで開きます。各画面には、収録済みのデータと対応範囲を表示します。</p>

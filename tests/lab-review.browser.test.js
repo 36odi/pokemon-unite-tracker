@@ -1,7 +1,7 @@
 // 記録を変更しない呼び出し、過去メダル、共通条件のA/B比較を外部通信なしで検証。
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
 const {chromium}=require('playwright');
-const ROOT=path.resolve(__dirname,'..'),OUT=path.join(ROOT,'work/local-build-review');
+const ROOT=path.resolve(__dirname,'..'),OUT=path.resolve(process.env.LAB_REVIEW_ARTIFACT_DIR||path.join(ROOT,'work/local-build-review'));
 const server=http.createServer((req,res)=>{const pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname);const p=path.resolve(ROOT,'.'+(pathname==='/'?'/index.html':pathname));
  if(path.relative(ROOT,p).startsWith('..')||!fs.existsSync(p)){res.writeHead(404);res.end();return;}
  res.setHeader('Content-Type',({'.js':'application/javascript','.html':'text/html','.css':'text/css','.png':'image/png'})[path.extname(p)]||'application/octet-stream');fs.createReadStream(p).pipe(res);});
@@ -14,7 +14,9 @@ let browser,checks=0;const eq=(a,b,label)=>{assert.deepEqual(a,b,label);checks++
  eq(evaluate({...row,dmgType:'回復'},atk,def,9,{items:[{name:'おおきなねっこ',grade:30}]}).value,1680,'healing uses root and no defense reduction');
  eq(evaluate({...row,coeff:0,fixed:0},atk,def,9).value,0,'zero damage stays zero');
  fs.mkdirSync(OUT,{recursive:true});await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
- browser=await chromium.launch({channel:'msedge',headless:true});const context=await browser.newContext({viewport:{width:1100,height:900},serviceWorkers:'block'});
+ const executablePath=process.env.BROWSER_EXECUTABLE;
+ browser=await chromium.launch(executablePath?{executablePath,headless:true}:{channel:'msedge',headless:true});
+ const context=await browser.newContext({viewport:{width:1100,height:900},serviceWorkers:'block'});
  let externalWrites=0;await context.route('**/*',r=>{if(r.request().url().startsWith(origin))return r.continue();if(['POST','PUT','PATCH','DELETE'].includes(r.request().method()))externalWrites++;return r.fulfill({status:200,body:'',contentType:'application/javascript'});});
  await context.addInitScript(()=>{
    localStorage.setItem('guestMode','1');localStorage.setItem('guestHideRegPrompt','1');
@@ -22,10 +24,17 @@ let browser,checks=0;const eq=(a,b,label)=>{assert.deepEqual(a,b,label);checks++
    localStorage.setItem('guest_series',JSON.stringify([{id:'review-fixture',name:'画面確認用サンプル',created_at:'2026-10-15T00:00:00Z'}]));
    const medal={label:'試合時点のセット',slots:['ピジョン',...Array(9).fill(null)],rarities:Array(10).fill('gold')};
    const r={id:'r1',result:'win',match_type:'solo',pokemon:'ピカチュウ',skill1:'エレキボール',skill2:'ボルテッカー',items:'こだわりメガネ,すりぬけスプーン,きょうめいガード',battle_item:'だっしゅつボタン',medal_set:medal,created_at:'2026-10-14T13:00:00Z',series_id:'review-fixture'};
-   localStorage.setItem('guest_battles_review-fixture',JSON.stringify([r,{...r,id:'r2',result:'loss',items:r.items.split(',').reverse().join(','),created_at:'2026-10-13T13:00:00Z'},{...r,id:'r3',items:'ものしりメガネ,すりぬけスプーン,きょうめいガード',medal_set:{...medal,label:'同名でも中身違い',slots:['ポッポ',...Array(9).fill(null)]}},{...r,id:'missing',skill1:null,skill2:null,items:null,medal_set:null},{...r,id:'unsupported',pokemon:'未収録のポケモン',skill1:'だいもんじ',skill2:'フレアドライブ'}]));
+   localStorage.setItem('guest_battles_review-fixture',JSON.stringify([
+     {...r,kills:10,assists:0,dmg_dealt:1000,dmg_taken:500,heal:10,goals:2},
+     {...r,id:'r2',result:'loss',match_type:'duo',items:r.items.split(',').reverse().join(','),created_at:'2026-10-13T13:00:00Z',kills:0,dmg_dealt:3001,dmg_taken:1000,goals:5},
+     {...r,id:'excluded',result:'loss',kills:99,dmg_dealt:999999,exclude_from_avg_stats:true},
+     {...r,id:'r3',items:'ものしりメガネ,すりぬけスプーン,きょうめいガード',medal_set:{...medal,label:'同名でも中身違い',slots:['ポッポ',...Array(9).fill(null)]},kills:7,exclude_from_avg_stats:true},
+     {...r,id:'missing',skill1:null,skill2:null,items:null,medal_set:null},
+     {...r,id:'unsupported',pokemon:'未収録のポケモン',skill1:'だいもんじ',skill2:'フレアドライブ'}
+   ]));
  });
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(origin);
- await page.waitForFunction(()=>typeof LabReview!=='undefined'&&battles.length===5);
+ await page.waitForFunction(()=>typeof LabReview!=='undefined'&&battles.length===6);
  const original=await page.evaluate(()=>localStorage.getItem('guest_battles_review-fixture'));
  await page.locator('[data-record-id="r1"]').click();
  await page.waitForFunction(()=>document.getElementById('dcAtkPoke').value==='ピカチュウ');
@@ -81,8 +90,20 @@ let browser,checks=0;const eq=(a,b,label)=>{assert.deepEqual(a,b,label);checks++
  await page.waitForFunction(()=>document.getElementById('pokeHubHeader').textContent.includes('ピカチュウ'));
  await page.locator('[data-hub-tab="builds"]').click();
  eq(await page.locator('#pokeHubBuilds .lr-build').count(),3,'groups count includes unknown separately');
- eq((await page.locator('#pokeHubBuilds .lr-build').first().innerText()).includes('2試合'),true,'item order normalized');
- eq((await page.locator('#pokeHubBuilds .lr-build').first().innerText()).includes('1勝 1敗'),true,'group denominator and result');
+ const buildCards=page.locator('#pokeHubBuilds .lr-build');
+ const firstBuild=buildCards.first();
+ eq(await firstBuild.locator('.lr-sample').innerText(),'3試合','item order normalized');
+ eq((await firstBuild.innerText()).includes('1勝 2敗'),true,'excluded stats still count toward wins and losses');
+ const averages=card=>card.locator('.lr-build-averages dd').allTextContents();
+ eq(await firstBuild.locator('.lr-build-averages dt').allTextContents(),['KO','アシスト','与ダメ','被ダメ','回復','ゴール'],'all six averages are labeled');
+ eq(await averages(firstBuild),['5.0','0.0','2,001','750','10','3.5'],'averages use recorded values only, retain zeroes and skip excluded matches');
+ eq((await firstBuild.locator('.lr-build-averages').innerText()).includes('対象 2試合'),true,'the number of matches used for the averages is visible');
+ eq((await buildCards.filter({hasText:'ものしりメガネ'}).locator('.lr-build-averages').innerText()).includes('平均対象の記録がありません'),true,'separate build has only excluded stats');
+ eq((await buildCards.filter({hasText:'わざ1：未記録'}).locator('.lr-build-averages').innerText()).includes('スタッツの記録がありません'),true,'unrecorded stats do not become zeroes');
+ await page.locator('.detail-mode-tabs').getByText('デュオ/トリオ',{exact:true}).click();
+ eq(await buildCards.count(),1,'selecting a match type filters the builds');
+ eq(await averages(firstBuild),['0.0','—','3,001','1,000','—','5.0'],'match type filters averages, missing metrics stay blank');
+ await page.locator('.detail-mode-tabs').getByText('全モード',{exact:true}).click();
  await page.locator('#pokeHubBuilds').screenshot({path:path.join(OUT,'hub-builds-mobile.png')});
  eq(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'hub mobile no body overflow');
  await page.setViewportSize({width:1100,height:900});await page.locator('#pokedetailPanel').screenshot({path:path.join(OUT,'hub-desktop.png')});
